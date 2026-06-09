@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aramya | Store Radius Map</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f3; color: #2c2c2a; display: flex; flex-direction: column; padding: 16px; gap: 12px; }
+
+  .top-row { display: grid; grid-template-columns: 1fr 280px; gap: 12px; flex: 1; min-height: 0; }
+
+  .map-container { position: relative; min-height: 0; }
+  canvas#mapCanvas { width: 100%; height: 100%; border: 0.5px solid #d3d1c7; border-radius: 12px; display: block; }
+
+  .right-panel { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+
+  .card { background: #fff; border: 0.5px solid #d3d1c7; border-radius: 10px; padding: 12px 14px; }
+  .card-title { font-size: 10px; font-weight: 500; color: #888780; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+
+  .set-all-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .set-all-row input { flex: 1; font-size: 13px; padding: 5px 8px; border: 0.5px solid #d3d1c7; border-radius: 6px; color: #2c2c2a; text-align: center; }
+  .btn { font-size: 12px; padding: 5px 10px; border: 0.5px solid #d3d1c7; border-radius: 6px; background: #fff; color: #2c2c2a; cursor: pointer; }
+  .btn:hover { background: #f1efe8; }
+  .quick-btns { display: flex; gap: 5px; flex-wrap: wrap; }
+
+  .store-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; overflow-y: auto; flex: 1; min-height: 0; }
+  .store-row { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .store-name { font-size: 11px; font-weight: 500; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .store-row input[type=number] { width: 44px; font-size: 12px; padding: 3px 5px; border: 0.5px solid #d3d1c7; border-radius: 5px; color: #2c2c2a; text-align: center; }
+  .km-lbl { font-size: 10px; color: #888780; }
+
+  .bottom-row { background: #fff; border: 0.5px solid #d3d1c7; border-radius: 10px; padding: 10px 14px; flex-shrink: 0; }
+  .bottom-title { font-size: 10px; font-weight: 500; color: #888780; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .overlap-inner { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12px; color: #5f5e5a; line-height: 1.6; }
+  .no-overlap { font-size: 12px; color: #b4b2a9; }
+</style>
+</head>
+<body>
+
+<div class="top-row">
+  <div class="map-container">
+    <canvas id="mapCanvas"></canvas>
+  </div>
+
+  <div class="right-panel">
+    <div class="card">
+      <div class="card-title">Set all stores</div>
+      <div class="set-all-row">
+        <input type="number" id="setAllInput" min="0" max="20" value="5" placeholder="km">
+        <button class="btn" onclick="setAll(+document.getElementById('setAllInput').value||0)">Apply</button>
+      </div>
+      <div class="quick-btns">
+        <button class="btn" onclick="setAll(0)">Clear</button>
+        <button class="btn" onclick="setAll(3)">3 km</button>
+        <button class="btn" onclick="setAll(5)">5 km</button>
+        <button class="btn" onclick="setAll(8)">8 km</button>
+        <button class="btn" onclick="setAll(10)">10 km</button>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1; min-height:0; display:flex; flex-direction:column;">
+      <div class="card-title">Store radii</div>
+      <div class="store-grid" id="storeGrid"></div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-row">
+  <div class="bottom-title">Overlaps</div>
+  <div class="overlap-inner" id="overlapBox"><span class="no-overlap">No overlaps at current radii.</span></div>
+</div>
+
+<script>
+const COLORS = [
+  '#378ADD','#E24B4A','#1D9E75','#BA7517','#7F77DD',
+  '#D85A30','#639922','#D4537E','#185FA5','#0F6E56',
+  '#993C1D','#533AB7','#A32D2D'
+];
+
+const stores = [
+  { code: 'JP Nagar', lat: 12.910584, lon: 77.593393 },
+  { code: 'BSK',  lat: 12.924748, lon: 77.552770 },
+  { code: 'CS',   lat: 12.983074, lon: 77.607221 },
+  { code: 'BF',   lat: 12.963727, lon: 77.710838 },
+  { code: 'KM',   lat: 12.931204, lon: 77.633550 },
+  { code: 'KH',   lat: 13.019547, lon: 77.643565 },
+  { code: 'JN',   lat: 12.917758, lon: 77.585082 },
+  { code: 'VN',   lat: 12.972017, lon: 77.546128 },
+  { code: 'VRP',  lat: 13.080963, lon: 77.560276 },
+  { code: 'KP',   lat: 12.880050, lon: 77.545486 },
+  { code: 'RKH',  lat: 13.068803, lon: 77.627658 },
+  { code: 'EC',   lat: 12.847874, lon: 77.644479 },
+  { code: 'AN',   lat: 12.870994, lon: 77.617248 },
+];
+
+const radii = {};
+stores.forEach(s => radii[s.code] = 5);
+
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = (lat2-lat1)*Math.PI/180;
+  const dLon = (lon2-lon1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.asin(Math.sqrt(a));
+}
+
+// Compute bounding box with padding
+const lats = stores.map(s => s.lat);
+const lons = stores.map(s => s.lon);
+const minLat = Math.min(...lats);
+const maxLat = Math.max(...lats);
+const minLon = Math.min(...lons);
+const maxLon = Math.max(...lons);
+
+// We'll derive scale from canvas size each draw
+function getScale(W, H, pad) {
+  // km per pixel: use haversine for both axes at center
+  const centerLat = (minLat + maxLat) / 2;
+  const centerLon = (minLon + maxLon) / 2;
+
+  // Width in km
+  const widthKm = haversine(centerLat, minLon, centerLat, maxLon);
+  // Height in km
+  const heightKm = haversine(minLat, centerLon, maxLat, centerLon);
+
+  // Add padding in km (same as pad pixels)
+  const paddingFracW = pad / W;
+  const paddingFracH = pad / H;
+
+  const scaleX = (W - 2*pad) / widthKm;   // px per km (horizontal)
+  const scaleY = (H - 2*pad) / heightKm;  // px per km (vertical)
+
+  // Use the smaller scale to keep aspect ratio correct
+  const scale = Math.min(scaleX, scaleY);
+  return scale;
+}
+
+function toXY(lat, lon, W, H, pad, scale, offsetX, offsetY) {
+  const centerLat = (minLat + maxLat) / 2;
+  const centerLon = (minLon + maxLon) / 2;
+
+  // dx/dy in km from center
+  const dxKm = haversine(centerLat, centerLon, centerLat, lon) * (lon > centerLon ? 1 : -1);
+  const dyKm = haversine(centerLat, centerLon, lat, centerLon) * (lat > centerLat ? 1 : -1);
+
+  const x = W/2 + offsetX + dxKm * scale;
+  const y = H/2 + offsetY - dyKm * scale;
+  return [x, y];
+}
+
+function drawMap() {
+  const container = canvas.parentElement;
+  const W = container.clientWidth;
+  const H = container.clientHeight;
+  canvas.width = W;
+  canvas.height = H;
+
+  const pad = 44;
+  const scale = getScale(W, H, pad);
+
+  // Compute offsets to center the store cluster
+  const centerLat = (minLat + maxLat) / 2;
+  const centerLon = (minLon + maxLon) / 2;
+  const offsetX = 0, offsetY = 0;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Background
+  ctx.fillStyle = '#eaf4f8';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, W, H, 12);
+  ctx.fill();
+
+  // Grid lines
+  ctx.strokeStyle = '#c8dde8';
+  ctx.lineWidth = 0.5;
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#8aacba';
+  ctx.font = '9px -apple-system, sans-serif';
+  ctx.textAlign = 'right';
+
+  [12.85,12.90,12.95,13.00,13.05,13.10].forEach(lt => {
+    const [,y] = toXY(lt, centerLon, W, H, pad, scale, offsetX, offsetY);
+    if (y < pad-10 || y > H-pad+10) return;
+    ctx.beginPath();
+    ctx.moveTo(pad, y);
+    ctx.lineTo(W-pad, y);
+    ctx.stroke();
+    ctx.fillText(lt.toFixed(2), pad-4, y+3);
+  });
+
+  ctx.textAlign = 'center';
+  [77.50,77.55,77.60,77.65,77.70,77.75].forEach(ln => {
+    const [x] = toXY(centerLat, ln, W, H, pad, scale, offsetX, offsetY);
+    if (x < pad-10 || x > W-pad+10) return;
+    ctx.beginPath();
+    ctx.moveTo(x, pad);
+    ctx.lineTo(x, H-pad);
+    ctx.stroke();
+    ctx.fillText(ln.toFixed(2), x, H-pad+12);
+  });
+
+  // Draw radius circles — fill first, then strokes on top
+  stores.forEach((s, i) => {
+    const r = radii[s.code];
+    if (r <= 0) return;
+    const [x, y] = toXY(s.lat, s.lon, W, H, pad, scale, offsetX, offsetY);
+    const px = r * scale; // r km * px/km = px radius
+
+    const hex = COLORS[i];
+    const rv = parseInt(hex.slice(1,3),16);
+    const gv = parseInt(hex.slice(3,5),16);
+    const bv = parseInt(hex.slice(5,7),16);
+
+    ctx.beginPath();
+    ctx.arc(x, y, px, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(${rv},${gv},${bv},0.09)`;
+    ctx.fill();
+    ctx.setLineDash([5,3]);
+    ctx.strokeStyle = hex;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Draw store dots + labels
+  stores.forEach((s, i) => {
+    const [x, y] = toXY(s.lat, s.lon, W, H, pad, scale, offsetX, offsetY);
+
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI*2);
+    ctx.fillStyle = COLORS[i];
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#2c2c2a';
+    ctx.font = '600 10px -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(s.code, x+9, y-6);
+  });
+
+  // Overlaps
+  const overlaps = [];
+  stores.forEach((s1, i) => {
+    stores.forEach((s2, j) => {
+      if (j <= i) return;
+      const r1 = radii[s1.code], r2 = radii[s2.code];
+      if (r1 === 0 && r2 === 0) return;
+      const dist = Math.round(haversine(s1.lat, s1.lon, s2.lat, s2.lon) * 10) / 10;
+      if (dist < r1 + r2) {
+        const ov = Math.round((r1 + r2 - dist) * 10) / 10;
+        overlaps.push(`<span><b style="color:${COLORS[i]}">${s1.code}</b> + <b style="color:${COLORS[j]}">${s2.code}</b> &nbsp;·&nbsp; ${dist}km apart &nbsp;·&nbsp; ~${ov}km overlap</span>`);
+      }
+    });
+  });
+
+  const box = document.getElementById('overlapBox');
+  box.innerHTML = overlaps.length === 0
+    ? '<span class="no-overlap">No overlaps at current radii.</span>'
+    : overlaps.join('');
+}
+
+// Build store controls
+const grid = document.getElementById('storeGrid');
+stores.forEach((s, i) => {
+  const div = document.createElement('div');
+  div.className = 'store-row';
+  div.innerHTML = `
+    <div class="dot" style="background:${COLORS[i]};"></div>
+    <span class="store-name">${s.code}</span>
+    <input type="number" min="0" max="20" value="5" id="r_${s.code.replace(/\s/g,'_')}" oninput="radii['${s.code}']=+this.value||0;drawMap()">
+    <span class="km-lbl">km</span>
+  `;
+  grid.appendChild(div);
+});
+
+function setAll(val) {
+  stores.forEach(s => {
+    radii[s.code] = val;
+    document.getElementById('r_' + s.code.replace(/\s/g,'_')).value = val;
+  });
+  drawMap();
+}
+
+// Resize observer to redraw on container resize
+const ro = new ResizeObserver(() => drawMap());
+ro.observe(canvas.parentElement);
+
+drawMap();
+</script>
+</body>
+</html>
