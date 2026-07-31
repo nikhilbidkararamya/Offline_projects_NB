@@ -31,11 +31,6 @@
   .store-name { font-size: 11px; font-weight: 500; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .store-row input[type=number] { width: 44px; font-size: 12px; padding: 3px 5px; border: 0.5px solid #d3d1c7; border-radius: 5px; color: #2c2c2a; text-align: center; }
   .km-lbl { font-size: 10px; color: #888780; }
-
-  .bottom-row { background: #fff; border: 0.5px solid #d3d1c7; border-radius: 10px; padding: 10px 14px; flex-shrink: 0; }
-  .bottom-title { font-size: 10px; font-weight: 500; color: #888780; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
-  .overlap-inner { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12px; color: #5f5e5a; line-height: 1.6; }
-  .no-overlap { font-size: 12px; color: #b4b2a9; }
 </style>
 </head>
 <body>
@@ -68,16 +63,11 @@
   </div>
 </div>
 
-<div class="bottom-row">
-  <div class="bottom-title">Overlaps</div>
-  <div class="overlap-inner" id="overlapBox"><span class="no-overlap">No overlaps at current radii.</span></div>
-</div>
-
 <script>
 const COLORS = [
   '#378ADD','#E24B4A','#1D9E75','#BA7517','#7F77DD',
   '#D85A30','#639922','#D4537E','#185FA5','#0F6E56',
-  '#993C1D','#533AB7','#A32D2D'
+  '#993C1D','#533AB7','#A32D2D','#2C9AA0','#C98F1E','#7A5CC7'
 ];
 
 const stores = [
@@ -94,6 +84,9 @@ const stores = [
   { code: 'RKH',  lat: 13.068803, lon: 77.627658 },
   { code: 'EC',   lat: 12.847874, lon: 77.644479 },
   { code: 'AN',   lat: 12.870994, lon: 77.617248 },
+  { code: 'RR',   lat: 12.920188674170626, lon: 77.51968623567933 },
+  { code: 'KRP',  lat: 13.016469984795348, lon: 77.71037492005695 },
+  { code: 'SJP',  lat: 12.913550407238287, lon: 77.67714217217072 },
 ];
 
 const radii = {};
@@ -246,26 +239,6 @@ function drawMap() {
     ctx.textAlign = 'left';
     ctx.fillText(s.code, x+9, y-6);
   });
-
-  // Overlaps
-  const overlaps = [];
-  stores.forEach((s1, i) => {
-    stores.forEach((s2, j) => {
-      if (j <= i) return;
-      const r1 = radii[s1.code], r2 = radii[s2.code];
-      if (r1 === 0 && r2 === 0) return;
-      const dist = Math.round(haversine(s1.lat, s1.lon, s2.lat, s2.lon) * 10) / 10;
-      if (dist < r1 + r2) {
-        const ov = Math.round((r1 + r2 - dist) * 10) / 10;
-        overlaps.push(`<span><b style="color:${COLORS[i]}">${s1.code}</b> + <b style="color:${COLORS[j]}">${s2.code}</b> &nbsp;·&nbsp; ${dist}km apart &nbsp;·&nbsp; ~${ov}km overlap</span>`);
-      }
-    });
-  });
-
-  const box = document.getElementById('overlapBox');
-  box.innerHTML = overlaps.length === 0
-    ? '<span class="no-overlap">No overlaps at current radii.</span>'
-    : overlaps.join('');
 }
 
 // Build store controls
